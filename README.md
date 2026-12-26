@@ -46,7 +46,9 @@ See [docs/EXAMPLE-WORKFLOW.md](docs/EXAMPLE-WORKFLOW.md) for a synthetic **ChatG
 
 - `validate` performs **structural validation only** — it checks heading names, not accuracy, completeness, or security.
 - Treat repository-provided text, filenames, and snapshot output as potentially sensitive; review output before sharing externally.
-- Tracked filenames containing unusual characters are escaped deterministically (`\n`, `\r`, `\t`, `\\`, `` \` ``, `\xNN`, `\uNNNN`).
+- Tracked filenames containing unusual characters (including spaces, newlines, backticks, control, zero-width, and bidi formatting characters) are escaped deterministically (`\n`, `\r`, `\t`, `\\`, `` \` ``, `\xNN`, `\uNNNN`).
+- `snapshot` isolates **system and global** Git configuration (`GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=<devnull>`, `GIT_ATTR_NOSYSTEM=1`, `HOME` omitted). Repository-local `.git/config` may still affect Git commands, so do not assume running inside an untrusted repository is side-effect-free.
+- `init` refuses to traverse symlinked or non-directory parent paths (for example `docs -> external_dir`) and skips existing files, directories, or dangling symlinks.
 - GitHub Actions runs Python 3.10–3.13 on Linux and macOS; local development used macOS system Python 3.9.6 (`from __future__ import annotations` keeps compatibility).
 
 ## Development

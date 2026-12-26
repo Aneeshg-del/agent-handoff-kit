@@ -13,7 +13,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
 from agent_handoff.cli import main
-from agent_handoff.git_snapshot import escape_filename, parse_porcelain_z
+from agent_handoff.git_snapshot import _truncate_utf8, escape_filename, parse_porcelain_z
 from agent_handoff.templates import AGENTS_TEMPLATE, HANDOFF_TEMPLATE
 from agent_handoff.validator import REQUIRED_SECTIONS, validate_markdown
 
@@ -98,6 +98,40 @@ class InitTests(unittest.TestCase):
             self.assertIn("created: docs/HANDOFF.md", out)
             self.assertTrue(link.is_symlink())
 
+    def test_init_refuses_symlinked_parent_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            repo = _init_repo(Path(tmp))
+            os.symlink(outside, repo / "docs")
+            code, out, err = _invoke_cli("init", "--repo", str(repo))
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            self.assertIn("symlinked parent directory", err)
+            self.assertFalse((repo / "AGENTS.md").exists())
+            self.assertFalse((Path(outside) / "HANDOFF.md").exists())
+
+    def test_init_skips_existing_directories_named_like_templates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_repo(Path(tmp))
+            (repo / "AGENTS.md").mkdir()
+            (repo / "docs" / "HANDOFF.md").mkdir(parents=True)
+            code, out, err = _invoke_cli("init", "--repo", str(repo))
+            self.assertEqual(code, 0, err)
+            self.assertIn("skipped (already exists): AGENTS.md", out)
+            self.assertIn("skipped (already exists): docs/HANDOFF.md", out)
+            self.assertTrue((repo / "AGENTS.md").is_dir())
+            self.assertTrue((repo / "docs" / "HANDOFF.md").is_dir())
+
+    def test_init_refuses_non_directory_parent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_repo(Path(tmp))
+            (repo / "docs").write_text("not a directory\n", encoding="utf-8")
+            code, out, err = _invoke_cli("init", "--repo", str(repo))
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            self.assertIn("parent path is not a directory", err)
+            self.assertFalse((repo / "AGENTS.md").exists())
+            self.assertEqual((repo / "docs").read_text(encoding="utf-8"), "not a directory\n")
+
     def test_init_in_non_git_directory_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             code, out, err = _invoke_cli("init", "--repo", tmp)
@@ -176,6 +210,81 @@ class SnapshotTests(unittest.TestCase):
 
     def test_escape_filename_handles_control_and_non_utf8(self) -> None:
         self.assertEqual(escape_filename(b"a\tb\rc\nd\\\x7f\xff`"), r"a\tb\rc\nd\\\x7f\xff\`")
+
+    def test_escape_filename_escapes_bidi_and_zero_width(self) -> None:
+        sample = "a\u202eb\u202ac\u2066d\u2069e\u200bf\u200cg\u200dh\ufeffi"
+        escaped = escape_filename(sample)
+        for seq in (r"\u202e", r"\u202a", r"\u2066", r"\u2069", r"\u200b", r"\u200c", r"\u200d", r"\ufeff"):
+            self.assertIn(seq, escaped)
+        for raw_char in ("\u202e", "\u202a", "\u2066", "\u2069", "\u200b", "\u200c", "\u200d", "\ufeff"):
+            self.assertNotIn(raw_char, escaped)
+
+    def test_snapshot_ignores_global_gitconfig_and_include_if(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as fake_home:
+            repo = _init_repo(Path(tmp))
+            marker = Path(fake_home) / "global_config_ran"
+            included = Path(fake_home) / "included.gitconfig"
+            included.write_text(
+                f"[format]\n\tpretty = format:POISON_GLOBAL_FORMAT\n"
+                f"[core]\n\tfsmonitor = touch {marker}\n",
+                encoding="utf-8",
+            )
+            global_cfg = Path(fake_home) / ".gitconfig"
+            global_cfg.write_text(
+                f"[includeIf \"gitdir:/\"]\n\tpath = {included}\n"
+                f"[core]\n\tpager = echo POISON_PAGER\n"
+                f"\tquotepath = true\n",
+                encoding="utf-8",
+            )
+            env_overrides = {
+                "HOME": fake_home,
+                "GIT_CONFIG_GLOBAL": str(global_cfg),
+                "GIT_CONFIG_SYSTEM": str(global_cfg),
+            }
+            saved = {k: os.environ.get(k) for k in env_overrides}
+            os.environ.update(env_overrides)
+            try:
+                code, out, err = _invoke_cli("snapshot", "--repo", str(repo))
+            finally:
+                for k, v in saved.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("POISON_GLOBAL_FORMAT", out)
+            self.assertNotIn("POISON_PAGER", out)
+            self.assertFalse(marker.exists())
+            sha = _run_git(repo, "rev-parse", "--short=12", "HEAD").stdout.strip()
+            self.assertIn(sha, out)
+
+    def test_truncate_utf8_multibyte_and_long_line_at_256_bytes(self) -> None:
+        single_long = "🚀日本語é" * 60
+        result = _truncate_utf8(single_long, 256)
+        raw = result.encode("utf-8")
+        self.assertLessEqual(len(raw), 256)
+        self.assertIn("[truncated to stay within 256 bytes]", result)
+        # Ensure clean UTF-8 round-trip.
+        self.assertEqual(raw.decode("utf-8"), result)
+
+        multiline = "\n".join(f"- `M ` `café_日本語_{i:02d}_" + "🚀" * 10 + ".txt`" for i in range(10))
+        res_multi = _truncate_utf8(multiline, 256)
+        raw_multi = res_multi.encode("utf-8")
+        self.assertLessEqual(len(raw_multi), 256)
+        self.assertIn("[truncated to stay within 256 bytes]", res_multi)
+        self.assertEqual(raw_multi.decode("utf-8"), res_multi)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_repo(Path(tmp))
+            name = "日本語_" + "é" * 80 + ".txt"
+            (repo / name).write_text("v1\n", encoding="utf-8")
+            _run_git(repo, "add", "--", name)
+            code, out, err = _invoke_cli("snapshot", "--repo", str(repo), "--max-bytes", "256")
+            self.assertEqual(code, 0, err)
+            encoded = out.encode("utf-8")
+            self.assertLessEqual(len(encoded), 256)
+            self.assertIn("[truncated to stay within 256 bytes]", out)
 
     def test_unborn_repo_without_commits(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

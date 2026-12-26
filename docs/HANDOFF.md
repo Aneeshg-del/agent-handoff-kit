@@ -33,6 +33,7 @@ Implement the complete v0.1 local-first specification from issue #1 (`init`, `sn
 
 - Local macOS environment only had system Python 3.9.6; Python 3.10–3.13 execution relies on GitHub Actions CI on Linux and macOS.
 - `validate` checks section heading structure only — not factual correctness or security.
+- `snapshot` isolates system and global Git config (`GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=<devnull>`, `HOME` omitted), but repository-local `.git/config` may still affect Git commands; do not assume running inside an untrusted repo is side-effect-free.
 - `snapshot` does not scan tracked file names for secret-looking strings (e.g., if a user committed a secret directly inside a filename); review output before sharing.
 - No token/billing savings benchmarked.
 

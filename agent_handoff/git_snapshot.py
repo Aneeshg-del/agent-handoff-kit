@@ -6,13 +6,14 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import subprocess
+import unicodedata
 
 DEFAULT_MAX_FILES = 40
 DEFAULT_MAX_COMMITS = 10
 DEFAULT_MAX_BYTES = 4096
 MIN_MAX_BYTES = 256
 
-_SAFE_ENV_KEYS = ("PATH", "HOME", "TMPDIR", "SystemRoot")
+_SAFE_ENV_KEYS = ("PATH", "TMPDIR", "SystemRoot")
 _GIT_PREFIX = (
     "git",
     "--no-pager",
@@ -71,6 +72,9 @@ def _minimal_env() -> dict[str, str]:
     env = {key: os.environ[key] for key in _SAFE_ENV_KEYS if key in os.environ}
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_PAGER"] = "cat"
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_ATTR_NOSYSTEM"] = "1"
     env["LC_ALL"] = "C"
     return env
 
@@ -123,7 +127,7 @@ def escape_filename(raw: bytes | str) -> str:
             out.append("\\`")
         elif code < 0x20 or 0x7F <= code <= 0x9F:
             out.append(f"\\x{code:02x}")
-        elif not ch.isprintable():
+        elif not ch.isprintable() or unicodedata.category(ch)[0] == "C":
             if code <= 0xFFFF:
                 out.append(f"\\u{code:04x}")
             else:

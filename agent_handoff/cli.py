@@ -17,7 +17,7 @@ from .git_snapshot import (
     find_repo_root,
     render_snapshot,
 )
-from .templates import init_templates
+from .templates import TemplateSafetyError, init_templates
 from .validator import format_validation_report, validate_file
 
 
@@ -89,7 +89,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             repo_root = find_repo_root(args.repo)
             result = init_templates(repo_root)
-        except SnapshotError as exc:
+        except (SnapshotError, TemplateSafetyError) as exc:
             sys.stderr.write(f"error: {exc}\n")
             return 2
         except OSError as exc:
@@ -110,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max_commits=args.max_commits,
                 max_bytes=args.max_bytes,
             )
-        except SnapshotError as exc:
+        except (SnapshotError, TemplateSafetyError) as exc:
             sys.stderr.write(f"error: {exc}\n")
             return 2
         sys.stdout.write(render_snapshot(data))

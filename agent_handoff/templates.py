@@ -73,23 +73,67 @@ TEMPLATES = (
 )
 
 
+class TemplateSafetyError(RuntimeError):
+    """Raised when a template parent path escapes or is unsafe to create."""
+
+
 @dataclass(frozen=True)
 class InitResult:
     created: tuple[str, ...]
     skipped: tuple[str, ...]
 
 
+def _ensure_safe_parent(repo_root: Path, rel_path: str) -> Path:
+    """Ensure every parent directory component is non-symlinked and inside repo_root."""
+    parts = Path(rel_path).parts[:-1]
+    resolved_root = repo_root.resolve()
+    current = repo_root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise TemplateSafetyError(
+                f"Refusing to write through symlinked parent directory: {Path(*parts).as_posix()}"
+            )
+        if current.exists() and not current.is_dir():
+            raise TemplateSafetyError(
+                f"Refusing to write because parent path is not a directory: {Path(*parts).as_posix()}"
+            )
+    resolved_parent = current.resolve()
+    try:
+        resolved_parent.relative_to(resolved_root)
+    except ValueError as exc:
+        raise TemplateSafetyError(
+            f"Refusing to write outside repository root: {Path(*parts).as_posix()}"
+        ) from exc
+    current.mkdir(parents=True, exist_ok=True)
+    return current
+
+
 def init_templates(repo_root: Path) -> InitResult:
     """Install reusable templates strictly when absent; never overwrite."""
     created: list[str] = []
     skipped: list[str] = []
+    # Validate all parent directories before creating or writing any file.
+    for rel_path, _ in TEMPLATES:
+        parts = Path(rel_path).parts[:-1]
+        current = repo_root
+        for part in parts:
+            current = current / part
+            if current.is_symlink():
+                raise TemplateSafetyError(
+                    f"Refusing to write through symlinked parent directory: {Path(*parts).as_posix()}"
+                )
+            if current.exists() and not current.is_dir():
+                raise TemplateSafetyError(
+                    f"Refusing to write because parent path is not a directory: {Path(*parts).as_posix()}"
+                )
     for rel_path, content in TEMPLATES:
-        target = repo_root / rel_path
-        # Check lexists so existing files and even dangling symlinks are preserved.
+        parent = _ensure_safe_parent(repo_root, rel_path)
+        target = parent / Path(rel_path).name
+        # Check lexists so existing files, directories, and dangling symlinks are preserved.
         if target.exists() or target.is_symlink():
             skipped.append(rel_path)
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
         try:
             with target.open("x", encoding="utf-8", newline="\n") as handle:
                 handle.write(content)
