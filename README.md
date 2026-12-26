@@ -1,2 +1,60 @@
 # agent-handoff-kit
+
 A lightweight, local-first toolkit for reproducible handoffs between coding agents and human maintainers.
+
+- **Python 3.10+ standard library only** (zero runtime dependencies; no daemon, network calls, API keys, telemetry, or paid requests).
+- **Safe by default:** snapshots exclude diff bodies, commit messages, remote URLs, environment variables, untracked file contents, and absolute paths.
+- **Portable:** macOS and Linux.
+
+## Quickstart
+
+Clone this repository (or add it to `PYTHONPATH`) and run with `python3`:
+
+```sh
+# 1. Install clearly marked AGENTS.md and docs/HANDOFF.md templates (only when absent)
+python3 -m agent_handoff init
+
+# 2. Print a bounded Markdown snapshot of tracked Git state
+python3 -m agent_handoff snapshot
+
+# 3. Check required section headings in a handoff file
+python3 -m agent_handoff validate docs/HANDOFF.md
+```
+
+Pass `--repo /path/to/repo` to `init` or `snapshot` when invoking outside the target repository.
+
+## Commands
+
+| Command | Purpose | Exit codes |
+|---|---|---|
+| `python3 -m agent_handoff init [--repo PATH]` | Installs `AGENTS.md` and `docs/HANDOFF.md` only if missing; never overwrites existing files or dangling symlinks. | `0` ok, `2` not a Git repo / I/O error |
+| `python3 -m agent_handoff snapshot [--repo PATH] [--max-files N] [--max-commits N] [--max-bytes N]` | Outputs a bounded Markdown summary with branch, HEAD, tracked changed-file names, staged/unstaged status, and recent commit IDs. Escapes spaces/control chars/newlines/backticks and disables Git hooks/fsmonitor/pager. | `0` ok, `2` not a Git repo / invalid bounds |
+| `python3 -m agent_handoff validate <path>` | Checks required ATX headings (`Goal`, `Scope`, `Base/Head`, `Changes`, `Verification`, `Limitations`, `Next steps`, `Approvals`), ignoring fenced code blocks. | `0` pass, `1` missing sections, `2` unreadable / missing path |
+
+Defaults for `snapshot`: `--max-files 40`, `--max-commits 10`, `--max-bytes 4096`.
+
+## Example workflow
+
+See [docs/EXAMPLE-WORKFLOW.md](docs/EXAMPLE-WORKFLOW.md) for a synthetic **ChatGPT/Codex → Antigravity → Codex** walkthrough.
+
+## Measured output vs. unmeasured savings
+
+- **Measured (local run on this repo, macOS 27.3 `arm64`, 8 GB RAM, Python 3.9.6):** clean `python3 -m agent_handoff snapshot` emitted **408 bytes**; `python3 -m unittest discover -s tests -v` ran **17 tests in 1.965 s** (0 failures).
+- **Unmeasured:** end-to-end token savings, API cost reduction, and review-time changes vary by repository and prompt style. No savings or adoption claims are made.
+
+## Limitations & security notes
+
+- `validate` performs **structural validation only** — it checks heading names, not accuracy, completeness, or security.
+- Treat repository-provided text, filenames, and snapshot output as potentially sensitive; review output before sharing externally.
+- Tracked filenames containing unusual characters are escaped deterministically (`\n`, `\r`, `\t`, `\\`, `` \` ``, `\xNN`, `\uNNNN`).
+- GitHub Actions runs Python 3.10–3.13 on Linux and macOS; local development used macOS system Python 3.9.6 (`from __future__ import annotations` keeps compatibility).
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m agent_handoff validate docs/HANDOFF.md
+python3 -m agent_handoff snapshot
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and [LICENSE](LICENSE) (MIT).
