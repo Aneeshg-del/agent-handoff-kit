@@ -39,7 +39,8 @@ See [docs/EXAMPLE-WORKFLOW.md](docs/EXAMPLE-WORKFLOW.md) for a synthetic **ChatG
 
 ## Measured output vs. unmeasured savings
 
-- **Measured (local run on this repo, macOS 27.3 `arm64`, 8 GB RAM, Python 3.9.6):** clean `python3 -m agent_handoff snapshot` emitted **408 bytes**; `python3 -m unittest discover -s tests -v` ran **17 tests in 1.965 s** (0 failures).
+- **Initial development baseline (local macOS `arm64`, 8 GB RAM, Python 3.9.6):** clean `python3 -m agent_handoff snapshot` emitted **408 bytes**; the then-current 17 tests passed in 1.965 s.
+- **v0.1.0 verification:** 23 tests per job; all eight Linux/macOS and Python 3.10–3.13 jobs passed in the [release-commit CI run](https://github.com/Aneeshg-del/agent-handoff-kit/actions/runs/52403941021). The macOS Python 3.10 job reported 23 tests in 2.293 s.
 - **Unmeasured:** end-to-end token savings, API cost reduction, and review-time changes vary by repository and prompt style. No savings or adoption claims are made.
 
 ## Limitations & security notes
