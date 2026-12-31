@@ -37,6 +37,8 @@ Defaults for `snapshot`: `--max-files 40`, `--max-commits 10`, `--max-bytes 4096
 
 See [docs/EXAMPLE-WORKFLOW.md](docs/EXAMPLE-WORKFLOW.md) for a synthetic **ChatGPT/Codex → Antigravity → Codex** walkthrough.
 
+Read the [cross-tool case study](docs/CROSS-TOOL-CASE-STUDY.md) for an executed Antigravity → ChatGPT/Codex-assisted handoff on a synthetic CSV task: an identical 571-byte snapshot, 10 → 16 passing tests, and final macOS verification. This is not a token-savings benchmark.
+
 ## Measured output vs. unmeasured savings
 
 - **Initial development baseline (local macOS `arm64`, 8 GB RAM, Python 3.9.6):** clean `python3 -m agent_handoff snapshot` emitted **408 bytes**; the then-current 17 tests passed in 1.965 s.
