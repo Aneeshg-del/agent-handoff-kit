@@ -59,6 +59,21 @@ Required sections present: 8/8
 Note: Structural validation checks section headings only; it does not guarantee accuracy, completeness, or security.
 ```
 
+For new templates, also record rejected approaches. An illustrative (not measured) entry:
+
+```markdown
+## Rejected Approaches
+
+- Tried: silently truncating overlong notes.
+- Rejected because: truncation loses user content.
+- Evidence: a synthetic test would show the stored text differs from the submitted note.
+- Revisit only if: the product explicitly supports opt-in truncation.
+```
+
+To require this heading as well, run
+`python3 -m agent_handoff validate docs/HANDOFF.md --require-rejected-approaches`.
+The default eight-section check remains compatible with older handoffs.
+
 ## 3. Codex reviews the focused diff
 
 Codex receives only:
