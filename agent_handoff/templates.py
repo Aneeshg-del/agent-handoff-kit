@@ -54,6 +54,11 @@ _List included files/tasks and explicitly excluded work._
 
 - _Record exact commands executed, exit codes, and real pass/fail counts._
 
+## Rejected Approaches
+
+- _For each tried and rejected approach, record what was attempted, why it was rejected, the relevant evidence, and what would justify revisiting it._
+- _If none were attempted, say "None attempted." If the history is unavailable, say so rather than guessing._
+
 ## Limitations
 
 - _List untested areas, environment gaps, and known constraints._
