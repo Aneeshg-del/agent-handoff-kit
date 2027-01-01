@@ -455,7 +455,7 @@ class ValidateTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("0.1.0", proc.stdout)
+        self.assertEqual(proc.stdout.strip(), "agent-handoff-kit 0.1.1")
 
 
 if __name__ == "__main__":
