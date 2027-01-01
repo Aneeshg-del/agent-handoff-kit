@@ -78,6 +78,11 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Path to the handoff Markdown file (for example, docs/HANDOFF.md).",
     )
+    val_cmd.add_argument(
+        "--require-rejected-approaches",
+        action="store_true",
+        help="Also require the Rejected Approaches heading (legacy documents remain valid by default).",
+    )
     return parser
 
 
@@ -125,7 +130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             sys.stderr.write(f"error: handoff path is not a regular file: {target.name}\n")
             return 2
         try:
-            result = validate_file(target)
+            result = validate_file(target, require_rejected_approaches=args.require_rejected_approaches)
         except (OSError, UnicodeDecodeError) as exc:
             sys.stderr.write(f"error: could not read handoff file ({exc.__class__.__name__})\n")
             return 2
