@@ -33,6 +33,23 @@ Pass `--repo /path/to/repo` to `init` or `snapshot` when invoking outside the ta
 
 Defaults for `snapshot`: `--max-files 40`, `--max-commits 10`, `--max-bytes 4096`.
 
+### Rejected approaches
+
+New handoff templates include a **Rejected Approaches** section. Capture what was tried,
+why it failed or was ruled out, supporting evidence, and conditions for revisiting it.
+If nothing was attempted, record "None attempted"; if the history is unknown, say so.
+Review evidence for sensitive information before sharing it.
+
+Existing handoffs still pass the original eight-section validation. To explicitly require
+the additional heading, use:
+
+```sh
+python3 -m agent_handoff validate docs/HANDOFF.md --require-rejected-approaches
+```
+
+This checks nine headings, not the quality or accuracy of the evidence. Exit codes stay
+unchanged. `init` never overwrites an existing handoff; add the heading manually if needed.
+
 ## Example workflow
 
 See [docs/EXAMPLE-WORKFLOW.md](docs/EXAMPLE-WORKFLOW.md) for a synthetic **ChatGPT/Codex → Antigravity → Codex** walkthrough.
