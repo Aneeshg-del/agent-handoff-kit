@@ -353,6 +353,44 @@ class ValidateTests(unittest.TestCase):
         self.assertTrue(res.ok)
         self.assertEqual(len(res.found), len(REQUIRED_SECTIONS))
 
+    def test_rejected_approaches_is_in_generated_template(self) -> None:
+        self.assertIn("## Rejected Approaches\n", HANDOFF_TEMPLATE)
+        self.assertIn("None attempted.", HANDOFF_TEMPLATE)
+        result = validate_markdown(HANDOFF_TEMPLATE, require_rejected_approaches=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(len(result.found), 9)
+
+    def test_legacy_handoff_passes_default_but_fails_opt_in(self) -> None:
+        legacy = "\n".join(f"## {section}\nExample" for section in REQUIRED_SECTIONS)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "HANDOFF.md"
+            path.write_text(legacy, encoding="utf-8")
+            code, out, err = _invoke_cli("validate", str(path))
+            self.assertEqual(code, 0, err)
+            self.assertIn("Required sections present: 8/8", out)
+            code, out, err = _invoke_cli("validate", str(path), "--require-rejected-approaches")
+            self.assertEqual(code, 1, err)
+            self.assertIn("Required sections present: 8/9", out)
+            self.assertIn("Missing sections: Rejected Approaches", out)
+
+    def test_opt_in_ignores_rejected_approaches_inside_fence(self) -> None:
+        legacy = "\n".join(f"## {section}" for section in REQUIRED_SECTIONS)
+        result = validate_markdown(
+            legacy + "\n```markdown\n## Rejected Approaches\n```",
+            require_rejected_approaches=True,
+        )
+        self.assertEqual(result.missing, ("Rejected Approaches",))
+
+    def test_opt_in_accepts_generated_template_via_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_repo(Path(tmp))
+            code, _, err = _invoke_cli("init", "--repo", str(repo))
+            self.assertEqual(code, 0, err)
+            path = repo / "docs" / "HANDOFF.md"
+            code, out, err = _invoke_cli("validate", str(path), "--require-rejected-approaches")
+            self.assertEqual(code, 0, err)
+            self.assertIn("Required sections present: 9/9", out)
+
     def test_missing_sections_and_fenced_code_ignored(self) -> None:
         doc = "\n".join(
             [
