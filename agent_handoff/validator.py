@@ -17,6 +17,8 @@ REQUIRED_SECTIONS: tuple[str, ...] = (
     "Approvals",
 )
 
+REJECTED_APPROACHES_SECTION = "Rejected Approaches"
+
 _ATX_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
@@ -65,11 +67,16 @@ def extract_headings(markdown: str) -> set[str]:
     return headings
 
 
-def validate_markdown(markdown: str, label: str = "HANDOFF.md") -> ValidationResult:
+def validate_markdown(
+    markdown: str, label: str = "HANDOFF.md", *, require_rejected_approaches: bool = False
+) -> ValidationResult:
     present = extract_headings(markdown)
     found: list[str] = []
     missing: list[str] = []
-    for section in REQUIRED_SECTIONS:
+    sections = REQUIRED_SECTIONS
+    if require_rejected_approaches:
+        sections += (REJECTED_APPROACHES_SECTION,)
+    for section in sections:
         if _normalize_heading(section) in present:
             found.append(section)
         else:
@@ -77,15 +84,18 @@ def validate_markdown(markdown: str, label: str = "HANDOFF.md") -> ValidationRes
     return ValidationResult(path=label, found=tuple(found), missing=tuple(missing))
 
 
-def validate_file(path: Path) -> ValidationResult:
+def validate_file(path: Path, *, require_rejected_approaches: bool = False) -> ValidationResult:
     content = path.read_text(encoding="utf-8")
-    return validate_markdown(content, label=path.name or str(path))
+    return validate_markdown(
+        content, label=path.name or str(path),
+        require_rejected_approaches=require_rejected_approaches,
+    )
 
 
 def format_validation_report(result: ValidationResult) -> str:
     lines = [
         f"Structural validation: {'PASS' if result.ok else 'FAIL'} ({result.path})",
-        f"Required sections present: {len(result.found)}/{len(REQUIRED_SECTIONS)}",
+        f"Required sections present: {len(result.found)}/{len(result.found) + len(result.missing)}",
     ]
     if result.missing:
         lines.append("Missing sections: " + ", ".join(result.missing))
