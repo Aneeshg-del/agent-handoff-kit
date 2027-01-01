@@ -8,20 +8,43 @@ A lightweight, local-first toolkit for reproducible handoffs between coding agen
 
 ## Quickstart
 
-Clone this repository (or add it to `PYTHONPATH`) and run with `python3`:
+You need Git and Python 3.10+. Clone the kit and keep your terminal in its directory; no Python packages or virtual environment are required.
 
 ```sh
-# 1. Install clearly marked AGENTS.md and docs/HANDOFF.md templates (only when absent)
-python3 -m agent_handoff init
-
-# 2. Print a bounded Markdown snapshot of tracked Git state
-python3 -m agent_handoff snapshot
-
-# 3. Check required section headings in a handoff file
-python3 -m agent_handoff validate docs/HANDOFF.md
+git clone https://github.com/Aneeshg-del/agent-handoff-kit.git
+cd agent-handoff-kit
+python3 -m agent_handoff --help
 ```
 
-Pass `--repo /path/to/repo` to `init` or `snapshot` when invoking outside the target repository.
+### Try it without touching an existing project
+
+Create a disposable Git repository with a synthetic staged file and an unstaged edit:
+
+```sh
+demo="$(mktemp -d)"
+git -C "$demo" init -q
+printf 'Synthetic note\n' > "$demo/notes.txt"
+git -C "$demo" add notes.txt
+printf 'Unstaged update\n' >> "$demo/notes.txt"
+
+python3 -m agent_handoff init --repo "$demo"
+python3 -m agent_handoff snapshot --repo "$demo"
+python3 -m agent_handoff validate "$demo/docs/HANDOFF.md" --require-rejected-approaches
+```
+
+The snapshot reports `AM` for `notes.txt` (staged addition and unstaged modification), without its contents. The new handoff template passes the nine-heading structural check. Validation does not verify the handoff's accuracy. The temporary repository is retained for inspection.
+
+### Use it on your own project
+
+From the kit directory, substitute the path to your existing Git repository:
+
+```sh
+python3 -m agent_handoff init --repo /path/to/repo
+python3 -m agent_handoff snapshot --repo /path/to/repo
+python3 -m agent_handoff validate /path/to/repo/docs/HANDOFF.md
+```
+
+`init` creates only missing templates; it never overwrites existing files. Complete the handoff with verified evidence and review the snapshot before sharing. If the kit is already available on `PYTHONPATH`, you can instead run the commands from your project's directory without `--repo`.
 
 ## Commands
 
